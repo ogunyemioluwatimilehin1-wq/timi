@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Church Bible Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 p-4">
+
+  <!-- Header -->
+  <h1 class="text-2xl font-bold text-indigo-600 mb-4">Church Bible Tracker</h1>
+
+  <!-- Login/Register Section -->
+  <div id="authSection" class="bg-white p-6 rounded shadow mb-6 max-w-md mx-auto">
+    <h2 class="text-xl font-bold mb-4">Student Login / Register</h2>
+
+    <div id="authMessage" class="text-sm text-red-600 mb-2"></div>
+
+    <input type="text" id="studentName" placeholder="Your Name" class="border p-2 rounded w-full mb-2">
+    <input type="email" id="studentEmail" placeholder="Email" class="border p-2 rounded w-full mb-2">
+    <input type="password" id="studentPassword" placeholder="Password" class="border p-2 rounded w-full mb-2">
+
+    <div class="flex gap-2 mt-2">
+      <button id="registerBtn" class="bg-green-600 text-white px-4 py-2 rounded flex-1">Register</button>
+      <button id="loginBtn" class="bg-indigo-600 text-white px-4 py-2 rounded flex-1">Login</button>
+    </div>
+  </div>
+
+  <!-- Reflection Form -->
+  <div id="reflectionSection" class="hidden bg-white p-6 rounded shadow max-w-md mx-auto mb-6">
+    <h2 class="text-xl font-bold mb-4">Submit Reflection</h2>
+    <p class="mb-2"><strong>Chapter:</strong> <span id="assignmentTitle">Matthew 1</span></p>
+    <textarea id="reviewText" rows="5" class="border p-2 rounded w-full mb-2" placeholder="Write your reflection..."></textarea>
+    <button id="submitReflectionBtn" class="bg-indigo-600 text-white px-4 py-2 rounded w-full">Submit Reflection</button>
+    <button id="logoutBtn" class="mt-2 bg-gray-300 px-4 py-2 rounded w-full text-gray-700">Logout</button>
+  </div>
+
+  <!-- Admin Dashboard -->
+  <div id="adminDashboard" class="hidden bg-white p-6 rounded shadow max-w-md mx-auto">
+    <h2 class="text-xl font-bold mb-4"><i class="fas fa-user-check text-indigo-500"></i> Admin Dashboard</h2>
+    <ul id="submissionList" class="space-y-2 text-sm text-gray-700 max-h-64 overflow-y-auto">
+      <!-- Submissions appear here -->
+    </ul>
+  </div>
+
+  <!-- Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-auth.js";
+    import { getFirestore, collection, addDoc, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyB_s-sIVQDCpmnSuqvVIVWRmy_cta8myM",
+      authDomain: "church-bible-review.firebaseapp.com",
+      projectId: "church-bible-review",
+      storageBucket: "church-bible-review.firebasestorage.app",
+      messagingSenderId: "53543883622",
+      appId: "1:53543883622:web:95cb620a9bd60c0abb2ea7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const authSection = document.getElementById("authSection");
+    const reflectionSection = document.getElementById("reflectionSection");
+    const adminDashboard = document.getElementById("adminDashboard");
+    const authMessage = document.getElementById("authMessage");
+
+    // Buttons
+    const registerBtn = document.getElementById("registerBtn");
+    const loginBtn = document.getElementById("loginBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const submitReflectionBtn = document.getElementById("submitReflectionBtn");
+
+    // Inputs
+    const studentNameInput = document.getElementById("studentName");
+    const studentEmailInput = document.getElementById("studentEmail");
+    const studentPasswordInput = document.getElementById("studentPassword");
+    const reviewText = document.getElementById("reviewText");
+    const assignmentTitle = document.getElementById("assignmentTitle");
+
+    // Register
+    registerBtn.addEventListener("click", async () => {
+      const name = studentNameInput.value.trim();
+      const email = studentEmailInput.value.trim();
+      const password = studentPasswordInput.value;
+
+      if(!name || !email || !password){
+        authMessage.innerText = "All fields are required";
+        return;
+      }
+
+      try {
+        await createUserWithEmailAndPassword(auth, email, password);
+        alert("Registration successful! You are now logged in.");
+        studentNameInput.value = "";
+        studentEmailInput.value = "";
+        studentPasswordInput.value = "";
+      } catch (e) {
+        authMessage.innerText = e.message;
+      }
+    });
+
+    // Login
+    loginBtn.addEventListener("click", async () => {
+      const email = studentEmailInput.value.trim();
+      const password = studentPasswordInput.value;
+      if(!email || !password){
+        authMessage.innerText = "Email and password are required";
+        return;
+      }
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        studentEmailInput.value = "";
+        studentPasswordInput.value = "";
+      } catch(e){
+        authMessage.innerText = e.message;
+      }
+    });
+
+    // Logout
+    logoutBtn.addEventListener("click", async () => {
+      await signOut(auth);
+    });
+
+    // Monitor auth state
+    onAuthStateChanged(auth, (user) => {
+      if(user){
+        // Check if admin (replace with your admin email)
+        if(user.email === "admin@church.com"){
+          authSection.classList.add("hidden");
+          reflectionSection.classList.add("hidden");
+          adminDashboard.classList.remove("hidden");
+          loadSubmissions();
+        } else {
+          authSection.classList.add("hidden");
+          reflectionSection.classList.remove("hidden");
+          adminDashboard.classList.add("hidden");
+        }
+      } else {
+        authSection.classList.remove("hidden");
+        reflectionSection.classList.add("hidden");
+        adminDashboard.classList.add("hidden");
+      }
+    });
+
+    // Save Reflection
+    submitReflectionBtn.addEventListener("click", async () => {
+      const user = auth.currentUser;
+      const reflection = reviewText.value.trim();
+      const chapter = assignmentTitle.innerText;
+
+      if(!reflection){
+        alert("Please write your reflection");
+        return;
+      }
+
+      try {
+        await addDoc(collection(db, "reflections"), {
+          name: user.displayName || "Anonymous",
+          email: user.email,
+          chapter: chapter,
+          reflection: reflection,
+          timestamp: new Date()
+        });
+        alert("Reflection submitted successfully!");
+        reviewText.value = "";
+      } catch(e){
+        alert("Failed to submit reflection");
+        console.error(e);
+      }
+    });
+
+    // Load Submissions
+    async function loadSubmissions(){
+      const submissionList = document.getElementById("submissionList");
+      submissionList.innerHTML = "Loading submissions...";
+      try {
+        const q = query(collection(db, "reflections"), orderBy("timestamp","desc"));
+        const querySnapshot = await getDocs(q);
+        if(querySnapshot.empty){
+          submissionList.innerHTML = "<li>No submissions yet.</li>";
+          return;
+        }
+        submissionList.innerHTML = "";
+        querySnapshot.forEach((doc) => {
+          const data = doc.data();
+          const li = document.createElement("li");
+          li.className = "border-b border-gray-200 py-2";
+          li.innerHTML = `<strong>${data.name}</strong> - <em>${data.chapter}</em>: ${data.reflection}`;
+          submissionList.appendChild(li);
+        });
+      } catch(e){
+        submissionList.innerHTML = "<li>Failed to load submissions.</li>";
+        console.error(e);
+      }
+    }
+
+  </script>
+</body>
+</html>
